@@ -498,91 +498,342 @@ function getPostingReminder() {
 }
 
 // =====================================================
-// OPPORTUNITY EVALUATION
+// OPPORTUNITY EVALUATION: STRUCTURED QUESTIONNAIRE
 // =====================================================
 
-const HARD_REJECT_PATTERNS = [
-  /\b(send|give|share)\s+(us\s+)?your\s+(password|login|credentials)\b/i,
-  /\b(account|discord)\s+token\b/i,
-  /\b(buy|purchase)\s+(fake\s+)?(members|followers|reviews)\b/i,
-  /\b(mass\s+dm|mass\s+messaging|server\s+raid)\b/i,
-  /\bguaranteed\s+profit\b/i,
-  /\bdouble\s+your\s+money\b/i,
-  /\bpay\s+upfront\s+to\s+unlock\s+(the\s+)?partnership\b/i,
-];
+// Each option has a stable key (used by the assessment logic)
+// and a label (shown to the submitter and in the admin report).
+const OPPORTUNITY_OPTIONS = {
+  business: {
+    type: [
+      { key: "sponsorship", label: "Sponsorship" },
+      { key: "advertising", label: "Advertising" },
+      { key: "paid_promotion", label: "Paid promotion" },
+      { key: "commercial_partnership", label: "Commercial partnership" },
+      { key: "affiliate_partnership", label: "Affiliate partnership" },
+      { key: "other", label: "Other" },
+    ],
+    offer: [
+      { key: "payment", label: "Payment / sponsorship budget" },
+      { key: "ad_placement", label: "Advertising placement" },
+      { key: "revenue_share", label: "Revenue sharing" },
+      { key: "product_service", label: "Product / service" },
+      { key: "exposure", label: "Exposure / promotion" },
+      { key: "other", label: "Other" },
+    ],
+    expectation: [
+      { key: "promotion", label: "Advertisement / promotion" },
+      { key: "sponsorship", label: "Sponsorship" },
+      { key: "partnership", label: "Partnership" },
+      { key: "affiliate_promotion", label: "Affiliate promotion" },
+      { key: "other", label: "Other" },
+    ],
+  },
+  community: {
+    type: [
+      { key: "game_jam", label: "Game jam / hackathon" },
+      { key: "game_night", label: "Game night / hangout" },
+      { key: "developer_event", label: "Developer event" },
+      { key: "community_showcase", label: "Community showcase" },
+      { key: "cross_server", label: "Cross-server collaboration" },
+      { key: "other_activity", label: "Other community activity" },
+    ],
+    offer: [
+      { key: "invitations", label: "Event invitations / participation" },
+      { key: "access", label: "Access to activities" },
+      { key: "joint_events", label: "Joint events" },
+      { key: "exposure", label: "Community exposure" },
+      { key: "shared_activities", label: "Shared activities / collaboration" },
+      { key: "other", label: "Other" },
+    ],
+    expectation: [
+      { key: "member_participation", label: "Member participation" },
+      { key: "server_promotion", label: "Server promotion" },
+      { key: "joint_promotion", label: "Joint promotion" },
+      { key: "hosting", label: "Hosting / organizing" },
+      { key: "collaboration", label: "Collaboration" },
+      { key: "other", label: "Other" },
+    ],
+  },
+};
 
-const NEGATIVE_PATTERNS = [
-  /\b(join|enter)\s+(our|my)\s+(discord\s+)?server\b/i,
-  /\binvite\s+(your|your\s+server'?s?)\s+members\b/i,
-  /\bmandatory\s+participation\b/i,
-  /\bmust\s+participate\b/i,
-  /\breciprocal\s+promotion\b/i,
-  /\bpromote\s+us\s+in\s+exchange\b/i,
-  /\bmultiple\s+(daily|weekly)\s+posts\b/i,
-  /\b(daily|weekly)\s+advertisements?\b/i,
-  /\bmanage\s+(our|the)\s+community\b/i,
-  /\bfree\s+work\b/i,
-  /\bwithout\s+compensation\b/i,
-];
+const OPPORTUNITY_QUESTIONS = {
+  business: {
+    type: "What type of opportunity is this?",
+    offer: "What are you offering ThrowTabs?",
+    expectation: "What do you expect from ThrowTabs?",
+  },
+  community: {
+    type: "What type of opportunity is this?",
+    offer: "What are you offering our community?",
+    expectation: "What do you expect from ThrowTabs or its community?",
+  },
+};
 
-const POSITIVE_PATTERNS = [
-  /\bpaid\s+sponsorship\b/i,
-  /\bsponsorship\s+fee\b/i,
-  /\bprize\s+pool\b/i,
-  /\bcash\s+prizes?\b/i,
-  /\bfunded\s+event\b/i,
-  /\bgame\s+jam\b/i,
-  /\bdeveloper\s+showcase\b/i,
-  /\btargeted\s+audience\b/i,
-  /\bpaid\s+promotion\b/i,
-  /\bcommercial\s+partnership\b/i,
-];
+// Steps that use numbered menus, mapped to their question number.
+const OPPORTUNITY_MENU_STEPS = {
+  opp_type: { field: "type", number: 2, next: "offer" },
+  offer: { field: "offer", number: 3, next: "expectation" },
+  expectation: { field: "expectation", number: 4, next: "proposal" },
+};
 
-function evaluateOpportunity(data) {
-  const combinedText = [
-    data.party,
-    data.offer,
-    data.expectation,
-    data.proposal,
-  ]
-    .filter(Boolean)
+const NUMBER_EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣"];
+
+function buildSelectionPrompt(session, step) {
+  const config = OPPORTUNITY_MENU_STEPS[step];
+  const options = OPPORTUNITY_OPTIONS[session.type][config.field];
+  const question = OPPORTUNITY_QUESTIONS[session.type][config.field];
+
+  const lines = options
+    .map((option, index) => `**${NUMBER_EMOJIS[index]}** ${option.label}`)
     .join("\n");
 
-  const hardRejectMatches = HARD_REJECT_PATTERNS.filter((pattern) =>
-    pattern.test(combinedText)
+  return (
+    `**${config.number}/5 — ${question}**\n\n` +
+    `${lines}\n\n` +
+    "Select one or more options by replying with comma-separated numbers, " +
+    "for example `1,3`."
   );
+}
 
-  const negativeMatches = NEGATIVE_PATTERNS.filter((pattern) =>
-    pattern.test(combinedText)
-  );
+// Returns { keys } on success or { error } on invalid input.
+function parseSelections(input, options) {
+  const tokens = input.split(",").map((token) => token.trim());
 
-  const positiveMatches = POSITIVE_PATTERNS.filter((pattern) =>
-    pattern.test(combinedText)
-  );
-
-  let score = positiveMatches.length - negativeMatches.length * 2;
-
-  let classification;
-
-  if (hardRejectMatches.length > 0) {
-    classification = "REJECT";
-  } else if (!data.party || !data.offer || !data.expectation) {
-    classification = "NEEDS MORE INFORMATION";
-  } else if (score >= 2) {
-    classification = "RECOMMENDED FOR REVIEW";
-  } else if (score <= -2) {
-    classification = "LOW PRIORITY";
-  } else {
-    classification = "NEEDS MORE INFORMATION";
+  if (tokens.length === 0 || tokens.some((token) => token === "")) {
+    return {
+      error:
+        "Please reply with numbers separated by commas, for example `1,3`.",
+    };
   }
 
-  return {
-    classification,
-    score,
-    hardRejectMatches,
-    negativeMatches,
-    positiveMatches,
-  };
+  const indexes = [];
+
+  for (const token of tokens) {
+    if (!/^\d+$/.test(token)) {
+      return {
+        error:
+          `\`${truncateText(token, 30)}\` isn't a valid option. ` +
+          `Please use numbers from \`1\` to \`${options.length}\`, separated by commas.`,
+      };
+    }
+
+    const number = Number(token);
+
+    if (number < 1 || number > options.length) {
+      return {
+        error:
+          `Option \`${number}\` doesn't exist. ` +
+          `Please choose numbers from \`1\` to \`${options.length}\`.`,
+      };
+    }
+
+    if (indexes.includes(number - 1)) {
+      return {
+        error:
+          `Option \`${number}\` was selected more than once. ` +
+          "Please select each option only once.",
+      };
+    }
+
+    indexes.push(number - 1);
+  }
+
+  return { keys: indexes.map((index) => options[index].key) };
+}
+
+function getSelectionLabels(category, field, keys) {
+  const options = OPPORTUNITY_OPTIONS[category][field];
+
+  return (keys || [])
+    .map((key) => options.find((option) => option.key === key)?.label)
+    .filter(Boolean);
+}
+
+// =====================================================
+// OPPORTUNITY EVALUATION: ASSESSMENT LOGIC
+// =====================================================
+
+// Business: value of what is offered to ThrowTabs.
+const BUSINESS_OFFER_VALUE = {
+  payment: 3,
+  revenue_share: 2,
+  ad_placement: 1,
+  product_service: 1,
+  exposure: 0,
+  other: 0,
+};
+
+// Business: effort / commitment expected from ThrowTabs.
+const BUSINESS_EXPECTATION_COST = {
+  promotion: 1,
+  sponsorship: 2,
+  partnership: 1,
+  affiliate_promotion: 2,
+  other: 1,
+};
+
+// Community: how relevant the activity is to the server's
+// game-development community.
+const COMMUNITY_TYPE_VALUE = {
+  game_jam: 2,
+  developer_event: 2,
+  community_showcase: 1,
+  cross_server: 1,
+  game_night: 0,
+  other_activity: 0,
+};
+
+// Community: value of what is offered to our community.
+const COMMUNITY_OFFER_VALUE = {
+  joint_events: 2,
+  shared_activities: 2,
+  invitations: 1,
+  access: 1,
+  exposure: 1,
+  other: 0,
+};
+
+// Community: effort / participation expected from ThrowTabs
+// or its members.
+const COMMUNITY_EXPECTATION_COST = {
+  hosting: 3,
+  server_promotion: 2,
+  member_participation: 1,
+  joint_promotion: 1,
+  collaboration: 1,
+  other: 1,
+};
+
+function sumWeights(keys, weights) {
+  return keys.reduce((total, key) => total + (weights[key] || 0), 0);
+}
+
+function evaluateBusinessOpportunity(data) {
+  const offers = data.offers;
+  const expectations = data.expectations;
+  const reasons = [];
+
+  const hasPayment = offers.includes("payment");
+  const hasRevenueShare = offers.includes("revenue_share");
+  const hasMonetaryValue = hasPayment || hasRevenueShare;
+  const onlyWeakOffers = offers.every(
+    (key) => key === "exposure" || key === "other"
+  );
+
+  const asksForWork = expectations.some((key) =>
+    ["promotion", "sponsorship", "affiliate_promotion"].includes(key)
+  );
+
+  // Cap the benefit so selecting every offer cannot inflate the score.
+  const benefit = Math.min(sumWeights(offers, BUSINESS_OFFER_VALUE), 5);
+  const cost = sumWeights(expectations, BUSINESS_EXPECTATION_COST);
+  const score = benefit - cost;
+
+  // Promotion, sponsorship or affiliate work for exposure only.
+  if (asksForWork && onlyWeakOffers) {
+    reasons.push(
+      "Asks ThrowTabs for promotion/sponsorship while offering only exposure or unspecified value."
+    );
+    return { classification: "REJECT", score, reasons };
+  }
+
+  if (hasMonetaryValue && score >= 2) {
+    reasons.push(
+      "Offers payment or revenue sharing that outweighs the commitment requested."
+    );
+    return { classification: "RECOMMENDED FOR REVIEW", score, reasons };
+  }
+
+  if (!hasMonetaryValue) {
+    reasons.push("No payment or revenue sharing offered.");
+  }
+
+  if (score < 2) {
+    reasons.push("Commitment requested is high relative to the value offered.");
+  }
+
+  return { classification: "LOW PRIORITY", score, reasons };
+}
+
+function evaluateCommunityOpportunity(data) {
+  const types = data.types;
+  const offers = data.offers;
+  const expectations = data.expectations;
+  const reasons = [];
+
+  const relevantType = types.some((key) =>
+    ["game_jam", "developer_event", "community_showcase", "cross_server"].includes(key)
+  );
+
+  const hasSubstantiveOffer = offers.some((key) =>
+    ["invitations", "access", "joint_events", "shared_activities"].includes(key)
+  );
+
+  const heavyAsk = expectations.some((key) =>
+    ["server_promotion", "hosting"].includes(key)
+  );
+
+  // Use the strongest selected activity type, and cap offer value,
+  // so selecting many options cannot inflate the score.
+  const typeValue = Math.max(
+    ...types.map((key) => COMMUNITY_TYPE_VALUE[key] || 0)
+  );
+  const offerValue = Math.min(sumWeights(offers, COMMUNITY_OFFER_VALUE), 4);
+  const benefit = typeValue + offerValue;
+  const cost = sumWeights(expectations, COMMUNITY_EXPECTATION_COST);
+  const score = benefit - cost;
+
+  // Wants promotion or hosting but offers nothing concrete.
+  if (heavyAsk && !hasSubstantiveOffer) {
+    reasons.push(
+      "Requests server promotion or hosting without offering concrete activities or participation."
+    );
+    return { classification: "REJECT", score, reasons };
+  }
+
+  if (relevantType && hasSubstantiveOffer && score >= 2 && cost <= 3) {
+    reasons.push(
+      "Relevant activity with concrete benefit to the community and a manageable commitment."
+    );
+    return { classification: "RECOMMENDED FOR REVIEW", score, reasons };
+  }
+
+  if (!relevantType) {
+    reasons.push("Activity type has limited relevance to the community's focus.");
+  }
+
+  if (!hasSubstantiveOffer) {
+    reasons.push("No concrete activities or participation offered to the community.");
+  }
+
+  if (cost > 3) {
+    reasons.push("Participation or effort requested from ThrowTabs is high.");
+  } else if (score < 2) {
+    reasons.push("Benefit to the community is low relative to what is requested.");
+  }
+
+  return { classification: "LOW PRIORITY", score, reasons };
+}
+
+function evaluateOpportunity(data) {
+  // Only RECOMMENDED FOR REVIEW, LOW PRIORITY and REJECT are used.
+  // Insufficient or ambiguous selections fall back to LOW PRIORITY.
+  if (
+    !data.types?.length ||
+    !data.offers?.length ||
+    !data.expectations?.length
+  ) {
+    return {
+      classification: "LOW PRIORITY",
+      score: 0,
+      reasons: ["Selections were incomplete."],
+    };
+  }
+
+  return data.type === "business"
+    ? evaluateBusinessOpportunity(data)
+    : evaluateCommunityOpportunity(data);
 }
 
 function buildOpportunityReport(data, evaluation) {
@@ -590,6 +841,14 @@ function buildOpportunityReport(data, evaluation) {
     data.type === "business"
       ? "A — Business Opportunity"
       : "B — Community Opportunity";
+
+  const typeLabels = getSelectionLabels(data.type, "type", data.types);
+  const offerLabels = getSelectionLabels(data.type, "offer", data.offers);
+  const expectationLabels = getSelectionLabels(
+    data.type,
+    "expectation",
+    data.expectations
+  );
 
   const embed = new EmbedBuilder()
     .setColor(
@@ -615,43 +874,40 @@ function buildOpportunityReport(data, evaluation) {
         inline: false,
       },
       {
-        name: "Other party / organizer",
+        name: "Organizer / party",
         value: truncateText(data.party || "Not provided", 1000),
         inline: false,
       },
       {
-        name: "What they're offering",
-        value: truncateText(data.offer || "Not provided", 1000),
+        name: "Opportunity type",
+        value: truncateText(typeLabels.join(", ") || "Not provided", 1000),
         inline: false,
       },
       {
-        name: "What they expect in return",
-        value: truncateText(data.expectation || "Not provided", 1000),
+        name: data.type === "business" ? "Offering ThrowTabs" : "Offering our community",
+        value: truncateText(offerLabels.join(", ") || "Not provided", 1000),
         inline: false,
       },
       {
-        name: "Original proposal",
+        name:
+          data.type === "business"
+            ? "Expects from ThrowTabs"
+            : "Expects from ThrowTabs / community",
+        value: truncateText(expectationLabels.join(", ") || "Not provided", 1000),
+        inline: false,
+      },
+      {
+        name: "Additional context",
         value: truncateText(data.proposal || "Not provided", 1000),
         inline: false,
       },
       {
-        name: "Evaluation indicators",
-        value:
-          `Positive: ${
-            evaluation.positiveMatches.length
-              ? evaluation.positiveMatches.map((p) => p.source).join(", ")
-              : "None"
-          }\n` +
-          `Negative: ${
-            evaluation.negativeMatches.length
-              ? evaluation.negativeMatches.map((p) => p.source).join(", ")
-              : "None"
-          }\n` +
-          `Hard reject: ${
-            evaluation.hardRejectMatches.length
-              ? evaluation.hardRejectMatches.map((p) => p.source).join(", ")
-              : "None"
-          }`,
+        name: "Assessment result",
+        value: truncateText(
+          `**${evaluation.classification}** (score: ${evaluation.score})\n` +
+            evaluation.reasons.map((reason) => `• ${reason}`).join("\n"),
+          1000
+        ),
         inline: false,
       }
     )
@@ -704,7 +960,7 @@ async function handleOpportunityFlow(message, session) {
       session.step = "party";
 
       await message.reply(
-"**1/4 — Who is behind this opportunity?**\n\n" +
+"**1/5 — Who is behind this opportunity?**\n\n" +
 "Enter the company, studio, Discord server, event organizer or individual involved."
       );
       return;
@@ -712,36 +968,42 @@ async function handleOpportunityFlow(message, session) {
 
     case "party": {
       session.party = input;
-      session.step = "offer";
+      session.step = "opp_type";
 
-      await message.reply(
-"**2/4 — Tell us about the opportunity.**\n\n" +
-"Describe what you're proposing, offering or inviting ThrowTabs to be part of."
-      );
+      await message.reply(buildSelectionPrompt(session, "opp_type"));
       return;
     }
 
-    case "offer": {
-      session.offer = input;
-      session.step = "expectation";
-
-      await message.reply(
-"**3/4 — What would our involvement look like?**\n\n" +
-"Let us know what you'd like from ThrowTabs or its community, such as promotion, sponsorship, participation, collaboration or something else."
-      );
-      return;
-    }
-
+    case "opp_type":
+    case "offer":
     case "expectation": {
-      session.expectation = input;
-      session.step = "proposal";
+      const config = OPPORTUNITY_MENU_STEPS[session.step];
+      const options = OPPORTUNITY_OPTIONS[session.type][config.field];
 
-      await message.reply(
-"**4/4 — Additional Context (Optional)**\n\n" +
+      const result = parseSelections(input, options);
+
+      if (result.error) {
+        await message.reply(result.error);
+        return;
+      }
+
+      if (config.field === "type") session.types = result.keys;
+      if (config.field === "offer") session.offers = result.keys;
+      if (config.field === "expectation") session.expectations = result.keys;
+
+      session.step = config.next;
+
+      if (config.next === "proposal") {
+        await message.reply(
+"**5/5 — Additional Context (Optional)**\n\n" +
 "Is there anything else you'd like us to know about this opportunity?\n\n" +
 "You can share a full announcement, event description, sponsorship proposal, promotional details, links or any other relevant information.\n\n" +
 "Type `Skip` if you have nothing else to add."
-      );
+        );
+        return;
+      }
+
+      await message.reply(buildSelectionPrompt(session, config.next));
       return;
     }
 
