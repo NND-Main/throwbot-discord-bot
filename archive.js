@@ -1,3 +1,5 @@
+/*
+
 require("dotenv").config();
 
 const {
@@ -841,3 +843,5 @@ if (!process.env.DISCORD_TOKEN) {
 }
 
 client.login(process.env.DISCORD_TOKEN);
+
+*/
