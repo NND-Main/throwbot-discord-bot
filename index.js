@@ -17,6 +17,8 @@ const TARGET_CHANNEL_ID = "1530298600142405632";
 const FEATURED_CHANNEL_ID = "1577515044256751767";
 const ADMIN_CHANNEL_ID = "1577532682726932490";
 
+const VERIFY_CHANNEL_ID = "1530742282121117857";
+
 const MINIMUM_STARS = 10;
 const MAX_ATTACHMENT_SIZE = 8 * 1024 * 1024;
 
@@ -81,6 +83,25 @@ client.once("ready", async () => {
   console.log(`Logged in as ${client.user.tag}`);
 
   client.user.setActivity("Helping the community");
+
+
+
+
+const verifyChannel = await client.channels.fetch(VERIFY_CHANNEL_ID);
+
+if (verifyChannel?.isTextBased()) {
+await verifyChannel.send(
+  "💬 **Need a hand?**\n\n" +
+  "Once you're verified, you can DM **ThrowTabs Manager** if you need help finding the right channel to share your game, ask development questions, find collaborators or playtesters, or join gaming discussions.\n\n" +
+  "You can also submit business or community opportunities for internal review.\n\n" +
+  "Just send me a message anytime!"
+);
+}
+
+
+
+
+
 
   // Catch up if the bot was offline when the monthly
   // report was scheduled.
