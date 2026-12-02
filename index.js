@@ -13,7 +13,7 @@ const cron = require("node-cron");
 // CONFIGURATION
 // =====================================================
 
-const TARGET_CHANNEL_ID = "1530298600142405632";
+const SHOWCASE_CHANNEL_ID = "1530298600142405632";
 const FEATURED_CHANNEL_ID = "1577515044256751767";
 const ADMIN_CHANNEL_ID = "1577532682726932490";
 
@@ -105,7 +105,7 @@ client.once("ready", async () => {
 client.on("messageCreate", async (message) => {
   if (!message.guild) return;
   if (message.author.bot) return;
-  if (message.channelId !== TARGET_CHANNEL_ID) return;
+  if (message.channelId !== SHOWCASE_CHANNEL_ID) return;
 
   try {
     // Add the three feedback reactions.
@@ -354,7 +354,7 @@ async function runMonthlyReport() {
   monthlyReportRunning = true;
 
   try {
-    const sourceChannel = await client.channels.fetch(TARGET_CHANNEL_ID);
+    const sourceChannel = await client.channels.fetch(SHOWCASE_CHANNEL_ID);
     const featuredChannel = await client.channels.fetch(
       FEATURED_CHANNEL_ID
     );
