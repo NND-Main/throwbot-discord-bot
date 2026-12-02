@@ -734,7 +734,8 @@ async function handleOpportunityFlow(message, session) {
 
       await message.reply(
         "✅ Thanks! Your submission has been forwarded for internal review.\n\n" +
-          "This is an internal screening process, not confirmation that the opportunity will be accepted."
+          "If the opportunity is a good fit, our team may contact you for further discussion.\n\n" +
+          "Note that submission does not guarantee acceptance or a response."
       );
 
       return;
