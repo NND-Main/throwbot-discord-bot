@@ -1,0 +1,59 @@
+## Reminder: Stay aligned with the ThrowTabs Manager evaluation design
+
+We're building a lightweight Discord bot for ThrowTabs. Do not overcomplicate or drift away from the agreed approach.
+
+### Core idea
+
+The offer evaluation feature should work entirely through the bot's DMs using a simple command such as `/evaluate`.
+
+### Two evaluation options
+
+**A — Business opportunities**
+- Sponsorships
+- Advertising
+- Paid promotions
+- Commercial partnerships
+- Opportunities that provide revenue, exposure or other genuine business value to ThrowTabs.
+
+**B — Community opportunities**
+- Game jams
+- Game-development events
+- Developer showcases
+- Community activities
+- Collaborations that genuinely benefit our Discord community.
+
+Important: Not every partnership or collaboration is beneficial. For example, another server asking our members to participate in its game nights, join its server or provide reciprocal promotion may create obligations and chat clutter without providing meaningful value. Such proposals should generally be evaluated negatively.
+
+### Evaluation input
+
+Keep the interaction minimal:
+1. Choose A or B.
+2. Identify the other party's server, company, genre or type of organization.
+3. Answer a small number of relevant questions/options to establish what they offer, what they expect in return and who benefits.
+
+The bot should use these selections and answers to calculate a rule-based result.
+
+Pasting the original proposal or providing a Discord message link is OPTIONAL and has not yet been decided. Do not make it mandatory.
+
+### Evaluation results
+
+Return one of four classifications:
+- Interested
+- Maybe
+- Not interested
+- Insufficient information
+
+Explain the result briefly, including benefits, drawbacks and the reason for the classification.
+
+### Technical constraints
+
+- No AI or LLM.
+- No automatic scanning of public conversations for offers.
+- No complicated questionnaire.
+- No dashboard or unnecessary commands.
+- No database required for the initial version.
+- Keep the bot lightweight and the interaction short.
+
+**Guiding principle:** Evaluate what ThrowTabs or its community actually gains compared with the obligations, effort, disruption or promotion they must provide in return.
+
+Before suggesting new functionality, check that it fits this agreed design. Don't replace the A/B distinction with generic business/community categories or introduce unrelated features.
