@@ -18,14 +18,7 @@ const TARGET_CHANNEL_ID = "1530298600142405632";
 
 // Replace this with your actual channel guidelines when ready
 const RULES_MESSAGE = `
-📌 **Indie Showcase — Thread Guidelines**
-
-• Keep discussion focused on the showcased game or project.
-• Be respectful and constructive.
-• Avoid spam and unrelated promotion.
-• Follow the server rules.
-
-Thanks for sharing your work!
+This is a thread to discuss the creation. Make sure to follow the channel guidelines and server rules.
 `;
 
 client.once("ready", () => {
@@ -40,7 +33,7 @@ client.on("messageCreate", async (message) => {
   console.log(`New showcase post by ${message.author.username}`);
 
   // Add reactions
-  for (const emoji of ["👍", "👎", "⭐"]) {
+  for (const emoji of ["⭐", "🤷", "👎"]) {
     try {
       await message.react(emoji);
     } catch (error) {
