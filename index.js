@@ -680,7 +680,7 @@ async function startOpportunityFlow(message) {
 "**1️⃣ 💼 Business opportunity**\n" +
 "Sponsorships, advertising, paid promotions or commercial partnerships involving ThrowTabs.\n\n" +
 "**2️⃣ 🎮 Community opportunity**\n" +
-"Game jams, developer events, showcases or activities that could benefit this server's community.\n\n" +
+"Game jams, game nights, hangouts, developer events, showcases or community collaborations that could benefit this server's community.\n\n" +
 "Reply with `1` or `2`."
   );
 }
