@@ -90,12 +90,22 @@ client.once("ready", async () => {
 const verifyChannel = await client.channels.fetch(VERIFY_CHANNEL_ID);
 
 if (verifyChannel?.isTextBased()) {
-await verifyChannel.send(
-  "💬 **Need a hand?**\n\n" +
-  "Once you're verified, you can DM **ThrowTabs Manager** if you need help finding the right channel to share your game, ask development questions, find collaborators or playtesters, or join gaming discussions.\n\n" +
-  "You can also submit business or community opportunities for internal review.\n\n" +
-  "Just send me a message anytime!"
-);
+await verifyChannel.send({
+  embeds: [
+    new EmbedBuilder()
+      .setColor(0x0AA6DB)
+      .setTitle("💬 Need a hand?")
+      .setDescription(
+        "Once you're verified, you can DM **ThrowTabs Manager** if you need help finding the right channel to:\n\n" +
+        "🎮 Share your game or creation\n" +
+        "💻 Ask development questions\n" +
+        "👥 Find collaborators or playtesters\n" +
+        "🕹️ Join gaming discussions\n\n" +
+        "You can also submit business or community opportunities for internal review.\n\n" +
+        "Just send me a message anytime!"
+      )
+  ]
+});
 }
 
 
