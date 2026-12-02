@@ -14,7 +14,7 @@ const client = new Client({
 });
 
 // Replace with your indie-showcase channel ID
-const TARGET_CHANNEL_ID = "1530298104534794320";
+const TARGET_CHANNEL_ID = "1530298600142405632";
 
 // Replace this with your actual channel guidelines when ready
 const RULES_MESSAGE = `
