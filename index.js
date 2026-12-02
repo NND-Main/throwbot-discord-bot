@@ -35,6 +35,41 @@ const client = new Client({
 // Active DM conversations are kept in memory only.
 const dmSessions = new Map();
 
+const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
+
+function refreshSessionTimeout(userId, channel) {
+  const session = dmSessions.get(userId);
+  if (!session) return;
+
+  clearTimeout(session.timeout);
+
+  session.timeout = setTimeout(async () => {
+    if (dmSessions.get(userId) !== session) return;
+
+    clearDMSession(userId);
+
+    try {
+      await channel.send(
+        "⌛ Your conversation expired due to inactivity. Send me a message anytime to start again."
+      );
+    } catch (error) {
+      console.error("Session timeout notification failed:", error);
+    }
+  }, SESSION_TIMEOUT_MS);
+
+  session.timeout.unref?.();
+}
+
+function clearDMSession(userId) {
+  const session = dmSessions.get(userId);
+
+  if (session?.timeout) {
+    clearTimeout(session.timeout);
+  }
+
+  dmSessions.delete(userId);
+}
+
 // Prevent overlapping monthly report runs.
 let monthlyReportRunning = false;
 
@@ -637,14 +672,16 @@ async function startOpportunityFlow(message) {
     userTag: message.author.tag,
   });
 
+  refreshSessionTimeout(message.author.id, message.channel);
+
   await message.reply(
-    "**🔎 Opportunity Evaluation**\n\n" +
-      "What kind of opportunity is this?\n\n" +
-      "**1️⃣ 💼 Business opportunity**\n" +
-      "Sponsorships, advertising, paid promotions or commercial partnerships.\n\n" +
-      "**2️⃣ 🎮 Community opportunity**\n" +
-      "Game jams, developer events, showcases or activities for our community.\n\n" +
-      "Reply with `1` or `2`."
+"**🔎 Opportunity Evaluation**\n\n" +
+"What kind of opportunity would you like us to review?\n\n" +
+"**1️⃣ 💼 Business opportunity**\n" +
+"Sponsorships, advertising, paid promotions or commercial partnerships involving ThrowTabs.\n\n" +
+"**2️⃣ 🎮 Community opportunity**\n" +
+"Game jams, developer events, showcases or activities that could benefit this server's community.\n\n" +
+"Reply with `1` or `2`."
   );
 }
 
@@ -652,7 +689,7 @@ async function handleOpportunityFlow(message, session) {
   const input = message.content.trim();
 
   if (input.toLowerCase() === "cancel") {
-    dmSessions.delete(message.author.id);
+    clearDMSession(message.author.id);
     await message.reply("Your current flow has been cancelled.\n\n" + getMainMenu());
     return;
   }
@@ -668,8 +705,8 @@ async function handleOpportunityFlow(message, session) {
       session.step = "party";
 
       await message.reply(
-        "**1/4 — Who is making the offer?**\n\n" +
-          "Enter the company, server, organizer or other party's name."
+"**1/4 — Who is behind this opportunity?**\n\n" +
+"Enter the company, studio, Discord server, event organizer or individual involved."
       );
       return;
     }
@@ -679,8 +716,8 @@ async function handleOpportunityFlow(message, session) {
       session.step = "offer";
 
       await message.reply(
-        "**2/4 — What are they offering?**\n\n" +
-          "Briefly describe what they are proposing."
+"**2/4 — Tell us about the opportunity.**\n\n" +
+"Describe what you're proposing, offering or inviting ThrowTabs to be part of."
       );
       return;
     }
@@ -690,8 +727,8 @@ async function handleOpportunityFlow(message, session) {
       session.step = "expectation";
 
       await message.reply(
-        "**3/4 — What do they expect in return?**\n\n" +
-          "For example: promotion, payment, participation, exposure or nothing."
+"**3/4 — What would our involvement look like?**\n\n" +
+"Let us know what you'd like from ThrowTabs or its community, such as promotion, sponsorship, participation, collaboration or something else."
       );
       return;
     }
@@ -701,9 +738,10 @@ async function handleOpportunityFlow(message, session) {
       session.step = "proposal";
 
       await message.reply(
-        "**4/4 — Original message (optional)**\n\n" +
-          "You can paste their original proposal/message for additional context.\n\n" +
-          "Type `Skip` if you don't have it."
+"**4/4 — Additional Context (Optional)**\n\n" +
+"Is there anything else you'd like us to know about this opportunity?\n\n" +
+"You can share a full announcement, event description, sponsorship proposal, promotional details, links or any other relevant information.\n\n" +
+"Type `Skip` if you have nothing else to add."
       );
       return;
     }
@@ -722,7 +760,7 @@ async function handleOpportunityFlow(message, session) {
         await message.reply(
           "I couldn't submit your information because the review channel is unavailable. Please try again later."
         );
-        dmSessions.delete(message.author.id);
+        clearDMSession(message.author.id);
         return;
       }
 
@@ -730,7 +768,7 @@ async function handleOpportunityFlow(message, session) {
         embeds: [buildOpportunityReport(session, evaluation)],
       });
 
-      dmSessions.delete(message.author.id);
+      clearDMSession(message.author.id);
 
       await message.reply(
         "✅ Thanks! Your submission has been forwarded for internal review.\n\n" +
@@ -751,7 +789,7 @@ async function handleChannelGuidance(message, session) {
   const input = message.content.trim();
 
   if (input.toLowerCase() === "cancel") {
-    dmSessions.delete(message.author.id);
+    clearDMSession(message.author.id);
     await message.reply(
       "Your current flow has been cancelled.\n\n" + getMainMenu()
     );
@@ -765,7 +803,7 @@ async function handleChannelGuidance(message, session) {
     return;
   }
 
-  dmSessions.delete(message.author.id);
+  clearDMSession(message.author.id);
 
   await message.reply(
     `**📍 Recommended channel: ${recommendation.channel}**\n\n` +
@@ -787,14 +825,15 @@ client.on("messageCreate", async (message) => {
 
   // Cancel works in either flow.
   if (input.toLowerCase() === "cancel") {
-    dmSessions.delete(userId);
+    clearDMSession(userId);
     await message.reply("Your current flow has been cancelled.\n\n" + getMainMenu());
     return;
   }
 
-  const session = dmSessions.get(userId);
+const session = dmSessions.get(userId);
 
-  if (session) {
+if (session) {
+  refreshSessionTimeout(userId, message.channel);
     if (session.flow === "channel") {
       await handleChannelGuidance(message, session);
       return;
@@ -816,6 +855,8 @@ client.on("messageCreate", async (message) => {
       step: "channel_choice",
     });
 
+    refreshSessionTimeout(userId, message.channel);
+
     await message.reply(getChannelMenu());
     return;
   }
@@ -825,6 +866,9 @@ client.on("messageCreate", async (message) => {
 
     const newSession = dmSessions.get(userId);
     newSession.flow = "opportunity";
+
+    refreshSessionTimeout(userId, message.channel);
+
     return;
   }
 
