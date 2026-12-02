@@ -23,7 +23,7 @@ This is a thread to discuss the creation. Make sure to follow the channel guidel
 
 client.once("ready", () => {
   console.log(`ThrowTabs Manager is online as ${client.user.tag}`);
-  client.user.setActivity("ThrowTabs Community");
+  client.user.setActivity("Under Development");
 });
 
 client.on("messageCreate", async (message) => {
