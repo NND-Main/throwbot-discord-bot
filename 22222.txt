@@ -1,0 +1,13 @@
+Reminder: Keep future sponsorship form prefill separate from opportunity evaluation
+If we later introduce Option 3 — Sponsorship Form Prefill, treat it as a separate workflow.
+
+The intended concept is to let users provide sponsorship details through the Discord bot and receive a link to the ThrowTabs sponsorship form with relevant fields prefilled.
+
+Keep in mind:
+- Do not merge it with Option 2 (Opportunity Evaluation).
+- Reuse collected information where appropriate rather than asking users to enter everything twice.
+- Use a temporary, secure token to transfer the prefilled data to the website.
+- Let users review and edit the form before submitting.
+- The bot must not automatically submit sponsorship applications.
+- Preserve the existing sponsorship form validation and submission process.
+Important: Option 3 is a planned concept, not an implemented feature. Don't introduce it until explicitly requested.
