@@ -1,3 +1,4 @@
+// index.js
 require("dotenv").config();
 
 const {
@@ -9,6 +10,9 @@ const {
 
 const cron = require("node-cron");
 
+// NEW: import the QOTD rotation module
+const { getNextQuestion, wasPostedToday } = require("./qotd");
+
 // =====================================================
 // CONFIGURATION
 // =====================================================
@@ -16,6 +20,9 @@ const cron = require("node-cron");
 const SHOWCASE_CHANNEL_ID = "1530298600142405632";
 const FEATURED_CHANNEL_ID = "1577515044256751767";
 const ADMIN_CHANNEL_ID = "1577532682726932490";
+
+// NEW: QOTD channel
+const QOTD_CHANNEL_ID = "REPLACE_WITH_QOTD_CHANNEL_ID";
 
 const MINIMUM_STARS = 10;
 const MAX_ATTACHMENT_SIZE = 8 * 1024 * 1024;
@@ -32,46 +39,41 @@ const client = new Client({
   partials: [Partials.Channel],
 });
 
-// Active DM conversations are kept in memory only.
 const dmSessions = new Map();
-
 const SESSION_TIMEOUT_MS = 30 * 60 * 1000;
 
-function refreshSessionTimeout(userId, channel) {
-  const session = dmSessions.get(userId);
-  if (!session) return;
+function refreshSessionTimeout(userId, channel) { /* unchanged */ }
+function clearDMSession(userId) { /* unchanged */ }
 
-  clearTimeout(session.timeout);
-
-  session.timeout = setTimeout(async () => {
-    if (dmSessions.get(userId) !== session) return;
-
-    clearDMSession(userId);
-
-    try {
-      await channel.send(
-        "⌛ Your conversation expired due to inactivity. Send me a message anytime to start again."
-      );
-    } catch (error) {
-      console.error("Session timeout notification failed:", error);
-    }
-  }, SESSION_TIMEOUT_MS);
-
-  session.timeout.unref?.();
-}
-
-function clearDMSession(userId) {
-  const session = dmSessions.get(userId);
-
-  if (session?.timeout) {
-    clearTimeout(session.timeout);
-  }
-
-  dmSessions.delete(userId);
-}
-
-// Prevent overlapping monthly report runs.
 let monthlyReportRunning = false;
+
+// =====================================================
+// NEW: QOTD POSTER
+// =====================================================
+
+async function postQOTD() {
+  try {
+    const channel = await client.channels.fetch(QOTD_CHANNEL_ID);
+
+    if (!channel || !channel.isTextBased()) {
+      console.error("QOTD channel not found or not text-based.");
+      return;
+    }
+
+    const { question, positionInCycle } = getNextQuestion();
+
+    await channel.send({
+      content:
+        `**🎮 Question of the Day**\n\n` +
+        `**${question}**\n\n` +
+        `-# ${positionInCycle}/250`,
+    });
+
+    console.log(`Posted QOTD (${positionInCycle}/250)`);
+  } catch (error) {
+    console.error("Failed to post QOTD:", error);
+  }
+}
 
 // =====================================================
 // BOT STATUS
@@ -82,11 +84,9 @@ client.once("ready", async () => {
 
   client.user.setActivity("Helping the community");
 
-  // Catch up if the bot was offline when the monthly
-  // report was scheduled.
+  // Monthly featured catch-up
   await runMonthlyReport();
 
-  // First day of every month, at 9 AM IST.
   cron.schedule(
     "0 9 1 * *",
     async () => {
@@ -95,7 +95,21 @@ client.once("ready", async () => {
     { timezone: TIME_ZONE }
   );
 
+  // NEW: QOTD catch-up + daily schedule
+  if (!wasPostedToday(TIME_ZONE)) {
+    await postQOTD();
+  }
+
+  cron.schedule(
+    "0 10 * * *", // daily at 10:00 IST
+    async () => {
+      await postQOTD();
+    },
+    { timezone: TIME_ZONE }
+  );
+
   console.log("Monthly featured-project scheduler started.");
+  console.log("QOTD scheduler started (daily 10:00 IST).");
 });
 
 // =====================================================

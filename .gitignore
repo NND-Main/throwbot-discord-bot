@@ -1,2 +1,6 @@
 .env
 node_modules/
+
+# runtime state — do not commit
+data/qotd-state.json
+data/qotd-state.json.tmp
