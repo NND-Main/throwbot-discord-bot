@@ -84,7 +84,9 @@ client.once("ready", async () => {
 
   client.user.setActivity("Helping the community");
 
-  // Monthly featured catch-up
+  // ---- Monthly featured catch-up ----
+  // runMonthlyReport() already checks wasMonthAlreadyReported(), so this is
+  // safe to call on every startup. It will no-op if the current month is done.
   await runMonthlyReport();
 
   cron.schedule(
@@ -95,14 +97,21 @@ client.once("ready", async () => {
     { timezone: TIME_ZONE }
   );
 
-  // NEW: QOTD catch-up + daily schedule
+  // ---- QOTD catch-up + daily schedule ----
+  // Catch-up: post once if today hasn't been posted yet.
+  // This handles "bot was offline at 10:00" cleanly.
   if (!wasPostedToday(TIME_ZONE)) {
     await postQOTD();
   }
 
   cron.schedule(
-    "0 10 * * *", // daily at 10:00 IST
+    "0 10 * * *",
     async () => {
+      // GUARD: skip if the catch-up (or a previous run) already posted today.
+      if (wasPostedToday(TIME_ZONE)) {
+        console.log("QOTD already posted today — skipping cron run.");
+        return;
+      }
       await postQOTD();
     },
     { timezone: TIME_ZONE }
