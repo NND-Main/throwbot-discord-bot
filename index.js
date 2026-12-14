@@ -160,8 +160,11 @@ const thread = await message.startThread({
 });
 
 // =====================================================
-// INTRO CHANNEL: RANDOM REACTION
+// INTRO CHANNEL: RANDOM REACTION + DIVIDER GIF
 // =====================================================
+
+const INTRO_DIVIDER_URL =
+  "https://img.glittergfx.com/dividers/misc/22ro-sweet-blue-bow-divider.gif";
 
 client.on("messageCreate", async (message) => {
   if (!message.guild) return;
@@ -169,12 +172,21 @@ client.on("messageCreate", async (message) => {
   if (message.channelId !== INTRO_CHANNEL_ID) return;
 
   try {
+    // 1) Random reaction on the user's message.
     const emoji =
       INTRO_REACTIONS[Math.floor(Math.random() * INTRO_REACTIONS.length)];
-
     await message.react(emoji);
+
+    // 2) Post the divider GIF after the message.
+    await message.channel.send({
+      embeds: [
+        new EmbedBuilder()
+          .setColor(0x5865f2)
+          .setImage(INTRO_DIVIDER_URL),
+      ],
+    });
   } catch (error) {
-    console.error("Intro reaction error:", error);
+    console.error("Intro reaction/divider error:", error);
   }
 });
 
