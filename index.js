@@ -24,6 +24,11 @@ const ADMIN_CHANNEL_ID = "1577532682726932490";
 // NEW: QOTD channel
 const QOTD_CHANNEL_ID = "1581378394875240448";
 
+// NEW: Intro channel
+const INTRO_CHANNEL_ID = "1582067623305154630";
+
+const INTRO_REACTIONS = ["👋", "🌸", "🌿", "🦋", "✨", "💙"];
+
 const MINIMUM_STARS = 10;
 const MAX_ATTACHMENT_SIZE = 8 * 1024 * 1024;
 
@@ -151,6 +156,25 @@ const thread = await message.startThread({
     );
   } catch (error) {
     console.error("Showcase reaction/thread error:", error);
+  }
+});
+
+// =====================================================
+// INTRO CHANNEL: RANDOM REACTION
+// =====================================================
+
+client.on("messageCreate", async (message) => {
+  if (!message.guild) return;
+  if (message.author.bot) return;
+  if (message.channelId !== INTRO_CHANNEL_ID) return;
+
+  try {
+    const emoji =
+      INTRO_REACTIONS[Math.floor(Math.random() * INTRO_REACTIONS.length)];
+
+    await message.react(emoji);
+  } catch (error) {
+    console.error("Intro reaction error:", error);
   }
 });
 
