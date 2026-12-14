@@ -137,11 +137,14 @@ client.on("messageCreate", async (message) => {
     }
 
     // Create a thread attached to the submitted creation.
-    const thread = await message.startThread({
-      name: `${message.author.username}'s Thread`.slice(0, 100),
-      autoArchiveDuration: 1440,
-      reason: "Indie showcase discussion",
-    });
+const displayName =
+  message.author.displayName || message.author.username;
+
+const thread = await message.startThread({
+  name: `${displayName}'s Thread`.slice(0, 100),
+  autoArchiveDuration: 1440,
+  reason: "Indie showcase discussion",
+});
 
     await thread.send(
       "This is a thread to discuss the creation. Make sure to follow the channel guidelines and server rules."
