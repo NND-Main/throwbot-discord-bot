@@ -138,7 +138,7 @@ client.on("messageCreate", async (message) => {
 
     // Create a thread attached to the submitted creation.
     const thread = await message.startThread({
-      name: `Discussion - ${message.author.username}`.slice(0, 100),
+      name: `${message.author.username}'s Thread`.slice(0, 100),
       autoArchiveDuration: 1440,
       reason: "Indie showcase discussion",
     });
