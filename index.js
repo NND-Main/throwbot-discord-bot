@@ -179,10 +179,11 @@ client.on("messageCreate", async (message) => {
 
     // 2) Post the divider GIF after the message.
     await message.channel.send({
-      embeds: [
-        new EmbedBuilder()
-          .setColor(0x5865f2)
-          .setImage(INTRO_DIVIDER_URL),
+      files: [
+        {
+          attachment: INTRO_DIVIDER_URL,
+          name: "divider.gif",
+        },
       ],
     });
   } catch (error) {
