@@ -29,7 +29,6 @@ const INTRO_CHANNEL_ID = "1582067623305154630";
 
 const INTRO_REACTIONS = ["👋", "🌸", "🌿", "🦋", "✨", "💙"];
 
-const MINIMUM_STARS = 10;
 const MAX_ATTACHMENT_SIZE = 8 * 1024 * 1024;
 
 const TIME_ZONE = "Asia/Kolkata";
@@ -241,6 +240,10 @@ async function wasMonthAlreadyReported(featuredChannel, monthLabel) {
   }
 }
 
+// Returns the IDs of humans, other than the author, who reacted with ⭐.
+// Errors are not caught here: the selection is relative to the whole month,
+// so a partial count would distort it. runMonthlyReport() logs the error and
+// publishes nothing, leaving the month to be retried.
 async function fetchUniqueStarUsers(message) {
   const starReaction = message.reactions.cache.find(
     (reaction) => reaction.emoji.name === "⭐"
@@ -248,22 +251,50 @@ async function fetchUniqueStarUsers(message) {
 
   if (!starReaction) return [];
 
-  try {
-    const users = await starReaction.users.fetch({ limit: 100 });
+  const userIds = new Set();
+  let after;
 
-    return users.filter((user) => !user.bot).map((user) => user.id);
-  } catch (error) {
-    console.error(
-      `Could not fetch star users for message ${message.id}:`,
-      error
-    );
+  while (true) {
+    const users = await starReaction.users.fetch({
+      limit: 100,
+      ...(after ? { after } : {}),
+    });
 
-    return [];
+    for (const user of users.values()) {
+      if (!user.bot && user.id !== message.author.id) userIds.add(user.id);
+    }
+
+    if (users.size < 100) break;
+    after = users.lastKey();
   }
+
+  return [...userIds];
+}
+
+// A post is selected when its stars are:
+//   1. above the month's median, counting zero-star posts, so the shortlist
+//      can never exceed half of the submissions, and
+//   2. at least the average of posts that got any star, so it is among the
+//      stronger of the appreciated ones.
+function selectStandoutPosts(posts) {
+  if (posts.length === 0) return [];
+
+  const counts = posts.map((post) => post.starCount).sort((a, b) => a - b);
+  const middle = Math.floor(counts.length / 2);
+  const median =
+    counts.length % 2 ? counts[middle] : (counts[middle - 1] + counts[middle]) / 2;
+
+  const total = counts.reduce((sum, count) => sum + count, 0);
+  const starred = counts.filter((count) => count > 0).length;
+
+  // Multiplication instead of division avoids rounding problems.
+  return posts.filter(
+    ({ starCount }) => starCount > median && starCount * starred >= total
+  );
 }
 
 async function getQualifiedPosts(sourceChannel, start, end) {
-  const qualified = [];
+  const eligible = [];
   let before;
 
   while (true) {
@@ -281,22 +312,16 @@ async function getQualifiedPosts(sourceChannel, start, end) {
 
       if (createdAt < start) continue;
       if (createdAt >= end) continue;
-      if (message.author.bot) continue;
+      if (message.author.bot || message.system) continue;
 
       const uniqueStarUsers = await fetchUniqueStarUsers(message);
 
-      if (uniqueStarUsers.length >= MINIMUM_STARS) {
-        qualified.push({
-          message,
-          starCount: uniqueStarUsers.length,
-        });
-      }
+      // Keep zero-star posts too: they are part of the month's baseline.
+      eligible.push({ message, starCount: uniqueStarUsers.length });
     }
 
     const oldestMessage = messages.reduce((oldest, current) =>
-      current.createdTimestamp < oldest.createdTimestamp
-        ? current
-        : oldest
+      current.createdTimestamp < oldest.createdTimestamp ? current : oldest
     );
 
     // Messages are returned newest first. Once we reach
@@ -306,7 +331,13 @@ async function getQualifiedPosts(sourceChannel, start, end) {
     before = oldestMessage.id;
   }
 
-  return qualified;
+  const selected = selectStandoutPosts(eligible);
+
+  console.log(
+    `Featured selection: ${selected.length} of ${eligible.length} eligible post(s).`
+  );
+
+  return selected;
 }
 
 async function prepareAttachments(message) {
